@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Logs
+npm-debug.log*
+*.log
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Build output
+dist/
+_site/
+
+# Environment / editor
+.env
+.env.*
+.DS_Store
+.vscode/
