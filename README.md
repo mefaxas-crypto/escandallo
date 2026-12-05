@@ -6,7 +6,6 @@ This repository contains the original static web app for calculating recipe cost
 
 Open `index.html` in your browser. No build step or server is required.
 
-<<<<<<< main
 ## Deployment
 
 Every push to `main` publishes `index.html` and the browser `.js` files beside it to GitHub Pages through
@@ -23,7 +22,8 @@ which `index.html` loads as a plain script. Run the tests with Node 18+:
 
 ```
 npm test
-=======
+```
+
 ## Login and access
 
 The app requires a real login (Google or email + password). Only accounts listed in the
@@ -49,5 +49,4 @@ To give someone else access, have them sign in once, then add a document with th
 
 ```
 firebase emulators:start --only firestore
->>>>>>> pr8
 ```
