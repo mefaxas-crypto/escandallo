@@ -82,7 +82,46 @@
 </head>
 <body class="text-gray-800">
 
-    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl">
+    <div id="auth-overlay" class="min-h-screen flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white/80 p-6 rounded-2xl shadow-lg border border-white/40 backdrop-blur-md">
+            <img src="https://i.imgur.com/bX34R22.png" alt="Hotel Logo" class="h-20 mx-auto mb-4">
+
+            <div id="auth-loading-panel" class="text-center text-[#604029] py-6">Cargando…</div>
+
+            <div id="auth-login-panel" class="hidden">
+                <h1 class="text-xl font-semibold text-[#604029] text-center mb-4">Iniciar sesión</h1>
+                <button id="auth-google-btn" type="button" class="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-white border border-gray-300 hover:bg-gray-50 font-medium">
+                    <svg class="h-5 w-5" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+                    Continuar con Google
+                </button>
+                <div class="flex items-center gap-2 my-4 text-xs text-gray-500"><div class="flex-1 border-t border-gray-300"></div>o con correo<div class="flex-1 border-t border-gray-300"></div></div>
+                <form id="auth-email-form" class="space-y-3">
+                    <input id="auth-email" type="email" autocomplete="username" required placeholder="Correo" class="w-full px-3 py-2 rounded-md border border-gray-300">
+                    <input id="auth-password" type="password" autocomplete="current-password" required placeholder="Contraseña" class="w-full px-3 py-2 rounded-md border border-gray-300">
+                    <button type="submit" class="w-full px-4 py-2 rounded-md bg-[#604029] text-white font-medium hover:bg-[#4a3120]">Entrar</button>
+                </form>
+                <button id="auth-reset-btn" type="button" class="mt-2 text-xs text-[#604029] underline">¿Olvidaste tu contraseña?</button>
+                <p id="auth-error" class="hidden mt-3 text-sm text-red-700"></p>
+            </div>
+
+            <div id="auth-denied-panel" class="hidden text-sm">
+                <h1 class="text-xl font-semibold text-[#604029] text-center mb-3">Acceso pendiente</h1>
+                <p class="mb-2">La cuenta <strong id="auth-denied-email"></strong> todavía no tiene acceso.</p>
+                <p class="mb-2">Pídele al administrador que la agregue. Necesitará este UID:</p>
+                <div class="flex items-center gap-2 mb-4">
+                    <code id="auth-denied-uid" class="flex-1 break-all bg-gray-100 px-2 py-1 rounded"></code>
+                    <button id="auth-copy-uid-btn" type="button" class="px-2 py-1 rounded border border-gray-300 bg-white text-xs">Copiar</button>
+                </div>
+                <button id="auth-denied-signout-btn" type="button" class="w-full px-4 py-2 rounded-md bg-[#604029] text-white font-medium">Usar otra cuenta</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-shell" class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl hidden">
+        <div id="auth-user-bar" class="hidden flex justify-end items-center gap-3 text-sm text-[#604029] mb-2">
+            <span id="auth-user-email"></span>
+            <button id="auth-signout-btn" type="button" class="px-3 py-1 rounded-md bg-white/70 hover:bg-white border border-white/40">Cerrar sesión</button>
+        </div>
         <header class="text-center mb-8">
              <img src="https://i.imgur.com/bX34R22.png" alt="Hotel Logo" class="h-24 mx-auto">
         </header>
@@ -579,7 +618,7 @@
     <script type="module">
         // --- FIREBASE SDK IMPORTS ---
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
         import { getFirestore, collection, onSnapshot, doc, getDocs, setDoc, deleteDoc, addDoc, writeBatch, updateDoc, serverTimestamp, query, orderBy, limit, getDoc, collectionGroup, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // --- FIREBASE CONFIGURATION ---
@@ -807,33 +846,176 @@
         }
         
         // --- AUTHENTICATION & DATA LOADING ---
-        onAuthStateChanged(auth, (user) => {
-            if (user) {
-                onSnapshot(ingredientsCol, snapshot => {
-                    ingredients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), isRecipe: false }));
-                    updateCombinedIngredientsAndRender();
-                });
-                onSnapshot(recipesCol, snapshot => {
-                    savedRecipes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                    updateCombinedIngredientsAndRender();
-                });
-                onSnapshot(menusCol, snapshot => {
-                    menus = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                    renderAllDynamicViews();
-                });
-                onSnapshot(query(snapshotsCol, orderBy("createdAt", "desc")), snapshot => {
-                    inventorySnapshots = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                    renderInventoryHistoryView();
-                    fetchWeeklyData(currentReportDate);
-                });
-                onSnapshot(query(weeklyReportsCol, orderBy("id", "desc")), snapshot => {
-                    weeklyReports = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                    populateVariancePeriodSelect();
-                    renderReportHistoryView();
-                });
-            } else {
-                signInAnonymously(auth).catch(error => console.error("Anonymous sign-in failed:", error));
+        // Only accounts listed in the Firestore collection "allowedUsers" (document id = user UID)
+        // can read or write data. Add them from the Firebase console; see README.md.
+        const authEls = {
+            overlay: document.getElementById('auth-overlay'),
+            loginPanel: document.getElementById('auth-login-panel'),
+            deniedPanel: document.getElementById('auth-denied-panel'),
+            loadingPanel: document.getElementById('auth-loading-panel'),
+            googleBtn: document.getElementById('auth-google-btn'),
+            emailForm: document.getElementById('auth-email-form'),
+            emailInput: document.getElementById('auth-email'),
+            passwordInput: document.getElementById('auth-password'),
+            resetBtn: document.getElementById('auth-reset-btn'),
+            error: document.getElementById('auth-error'),
+            deniedEmail: document.getElementById('auth-denied-email'),
+            deniedUid: document.getElementById('auth-denied-uid'),
+            copyUidBtn: document.getElementById('auth-copy-uid-btn'),
+            deniedSignOutBtn: document.getElementById('auth-denied-signout-btn'),
+            userBar: document.getElementById('auth-user-bar'),
+            userEmail: document.getElementById('auth-user-email'),
+            signOutBtn: document.getElementById('auth-signout-btn'),
+            appShell: document.getElementById('app-shell'),
+        };
+        let dataUnsubscribers = [];
+
+        function showAuthPanel(panel) {
+            ['loginPanel', 'deniedPanel', 'loadingPanel'].forEach(key => {
+                authEls[key].classList.toggle('hidden', key !== panel);
+            });
+            const showOverlay = panel !== null;
+            authEls.overlay.classList.toggle('hidden', !showOverlay);
+            authEls.appShell.classList.toggle('hidden', showOverlay);
+        }
+
+        function showAuthError(message) {
+            authEls.error.textContent = message;
+            authEls.error.classList.toggle('hidden', !message);
+        }
+
+        function authErrorMessage(error) {
+            const code = error && error.code ? error.code : '';
+            if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/invalid-email') return 'Correo o contraseña incorrectos.';
+            if (code === 'auth/too-many-requests') return 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
+            if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return '';
+            if (code === 'auth/popup-blocked') return 'El navegador bloqueó la ventana de Google. Permite ventanas emergentes e inténtalo de nuevo.';
+            if (code === 'auth/unauthorized-domain') return 'Este dominio no está autorizado en Firebase (Authentication > Settings > Authorized domains).';
+            if (code === 'auth/operation-not-allowed') return 'Este método de acceso no está activado en Firebase.';
+            return 'No se pudo iniciar sesión. Inténtalo de nuevo.';
+        }
+
+        function stopDataListeners() {
+            dataUnsubscribers.forEach(unsub => unsub());
+            dataUnsubscribers = [];
+            ingredients = [];
+            savedRecipes = [];
+            menus = [];
+            inventorySnapshots = [];
+            weeklyReports = [];
+            combinedIngredients = [];
+            weeklyDataCache = {};
+        }
+
+        function onListenError(error) {
+            console.error('Firestore listener error:', error);
+            if (error && error.code === 'permission-denied') {
+                showNotification('Tu cuenta no tiene permiso para ver estos datos.', true);
             }
+        }
+
+        function startDataListeners() {
+            stopDataListeners();
+            dataUnsubscribers.push(onSnapshot(ingredientsCol, snapshot => {
+                ingredients = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), isRecipe: false }));
+                updateCombinedIngredientsAndRender();
+            }, onListenError));
+            dataUnsubscribers.push(onSnapshot(recipesCol, snapshot => {
+                savedRecipes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                updateCombinedIngredientsAndRender();
+            }, onListenError));
+            dataUnsubscribers.push(onSnapshot(menusCol, snapshot => {
+                menus = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderAllDynamicViews();
+            }, onListenError));
+            dataUnsubscribers.push(onSnapshot(query(snapshotsCol, orderBy("createdAt", "desc")), snapshot => {
+                inventorySnapshots = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderInventoryHistoryView();
+                fetchWeeklyData(currentReportDate);
+            }, onListenError));
+            dataUnsubscribers.push(onSnapshot(query(weeklyReportsCol, orderBy("id", "desc")), snapshot => {
+                weeklyReports = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                populateVariancePeriodSelect();
+                renderReportHistoryView();
+            }, onListenError));
+        }
+
+        async function isUserAllowed(user) {
+            try {
+                const allowedDoc = await getDoc(doc(db, 'allowedUsers', user.uid));
+                return allowedDoc.exists();
+            } catch (error) {
+                // permission-denied here also means "not on the list".
+                console.warn('Allow-list check failed:', error);
+                return false;
+            }
+        }
+
+        authEls.googleBtn.addEventListener('click', async () => {
+            showAuthError('');
+            try {
+                const provider = new GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                await signInWithPopup(auth, provider);
+            } catch (error) {
+                console.error('Google sign-in failed:', error);
+                showAuthError(authErrorMessage(error));
+            }
+        });
+
+        authEls.emailForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            showAuthError('');
+            try {
+                await signInWithEmailAndPassword(auth, authEls.emailInput.value.trim(), authEls.passwordInput.value);
+            } catch (error) {
+                console.error('Email sign-in failed:', error);
+                showAuthError(authErrorMessage(error));
+            }
+        });
+
+        authEls.resetBtn.addEventListener('click', async () => {
+            const email = authEls.emailInput.value.trim();
+            if (!email) { showAuthError('Escribe tu correo primero.'); return; }
+            try {
+                await sendPasswordResetEmail(auth, email);
+            } catch (error) {
+                console.warn('Password reset failed:', error);
+            }
+            // Same message either way, so the form does not reveal which emails have accounts.
+            showAuthError('Si existe una cuenta con ese correo, te enviamos un enlace para cambiar la contraseña.');
+        });
+
+        authEls.copyUidBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(authEls.deniedUid.textContent);
+                showNotification('UID copiado.');
+            } catch (error) {
+                console.warn('Clipboard copy failed:', error);
+            }
+        });
+
+        [authEls.signOutBtn, authEls.deniedSignOutBtn].forEach(btn => btn.addEventListener('click', () => signOut(auth)));
+
+        onAuthStateChanged(auth, async (user) => {
+            stopDataListeners();
+            if (!user || user.isAnonymous) {
+                if (user && user.isAnonymous) await signOut(auth); // leftover session from the old anonymous login
+                authEls.userBar.classList.add('hidden');
+                showAuthPanel('loginPanel');
+                return;
+            }
+            showAuthPanel('loadingPanel');
+            if (!(await isUserAllowed(user))) {
+                authEls.deniedEmail.textContent = user.email || '(sin correo)';
+                authEls.deniedUid.textContent = user.uid;
+                showAuthPanel('deniedPanel');
+                return;
+            }
+            authEls.userEmail.textContent = user.email || '';
+            authEls.userBar.classList.remove('hidden');
+            showAuthPanel(null);
+            startDataListeners();
         });
 
         function updateCombinedIngredientsAndRender() {
