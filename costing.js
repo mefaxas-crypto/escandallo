@@ -1,0 +1,151 @@
+/*
+ * Costing logic for Escandallo: unit conversions, cost per gram,
+ * sub-recipe costs, recipe metrics and ITBIS.
+ *
+ * Pure functions only (no DOM, no Firebase), so they can be tested in Node.
+ * Loaded in the browser as a classic <script>, which exposes window.Costing.
+ * A classic script (not an ES module) keeps index.html working when it is
+ * opened straight from disk, where browsers block relative module imports.
+ */
+(function (root, factory) {
+    const api = factory();
+    if (typeof module === 'object' && module.exports) {
+        module.exports = api;
+    } else {
+        root.Costing = api;
+    }
+})(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    // Grams per unit. Liquids assume a density of 1 (1 ml = 1 g).
+    // 'un.' (units) is 1 so callers that multiply by it keep the count as is.
+    const CONVERSIONS = Object.freeze({ g: 1, kg: 1000, lb: 453.592, oz: 28.3495, l: 1000, ml: 1, 'un.': 1 });
+
+    // Units whose yield can be turned into grams directly.
+    const WEIGHT_VOLUME_UNITS = ['l', 'ml', 'kg', 'lb', 'oz', 'g'];
+
+    /** Quantity in `unit` converted to grams. Unknown units give 0. */
+    function toGrams(quantity, unit) {
+        return quantity * (CONVERSIONS[unit] || 0);
+    }
+
+    /**
+     * Cost per gram of a purchased ingredient.
+     * For 'un.' this is the cost per unit (cost / number of units), not per gram.
+     */
+    function calculateCostPerGram(quantity, unit, cost) {
+        if (unit === 'un.') {
+            const totalUnits = quantity || 1;
+            return cost / totalUnits;
+        }
+        const totalGrams = toGrams(quantity, unit);
+        return totalGrams > 0 ? cost / totalGrams : 0;
+    }
+
+    /**
+     * Grams added to a recipe when the user enters `quantity` of `unit`
+     * for `ingredient`. For ingredients bought in 'un.', the entered quantity
+     * is multiplied by the ingredient's purchase quantity, as the app does today.
+     */
+    function recipeLineGrams(ingredient, quantity, unit) {
+        if (ingredient && ingredient.purchaseUnit === 'un.') {
+            return quantity * (ingredient.purchaseQuantity || 1);
+        }
+        return toGrams(quantity, unit);
+    }
+
+    /** Cost of one recipe line (grams x cost per gram). */
+    function lineCost(item) {
+        return item.grams * item.costPerGram;
+    }
+
+    /** Sum of all recipe line costs (Costo M.P.). */
+    function rawMaterialCost(ingredients) {
+        return (ingredients || []).reduce((acc, item) => acc + lineCost(item), 0);
+    }
+
+    /**
+     * Total grams a recipe yields. For weight/volume yields this is the
+     * yield converted to grams; for 'un.' it is the sum of the ingredient grams.
+     */
+    function recipeYieldGrams(recipe) {
+        const ingredients = recipe.ingredients || [];
+        if (WEIGHT_VOLUME_UNITS.includes(recipe.yieldUnit)) {
+            return recipe.yield * (CONVERSIONS[recipe.yieldUnit] || 0);
+        }
+        if (recipe.yieldUnit === 'un.') {
+            return ingredients.reduce((acc, item) => acc + item.grams, 0);
+        }
+        return 0;
+    }
+
+    /** Cost per gram of a sub-recipe (internal product) used as an ingredient. */
+    function subRecipeCostPerGram(recipe) {
+        const totalGrams = recipeYieldGrams(recipe);
+        return totalGrams > 0 ? rawMaterialCost(recipe.ingredients) / totalGrams : 0;
+    }
+
+    /**
+     * Cost per stock unit, used for inventory value.
+     * Sub-recipes: total cost / yield. Ingredients: purchase cost / purchase quantity.
+     */
+    function costPerStockUnit(item) {
+        if (item.isRecipe) {
+            return rawMaterialCost(item.ingredients) / (item.yield || 1);
+        }
+        return item.purchaseCost / (item.purchaseQuantity || 1);
+    }
+
+    /**
+     * Recipe cost summary.
+     * settings.imprevistosPercent: contingency % added to raw cost (default 0).
+     * settings.costPercent: target food-cost %, used for the suggested price.
+     *   Empty, 0 or invalid values fall back to 100, as the app does today.
+     */
+    function calculateRecipeMetrics(recipe, settings) {
+        const opts = settings || {};
+        const yieldVal = recipe.yield || 1;
+        const costoMp = rawMaterialCost(recipe.ingredients);
+        const costoPp = yieldVal > 0 ? costoMp / yieldVal : 0;
+        const imprevistosPercent = parseFloat(opts.imprevistosPercent) || 0;
+        const imprevistosValue = costoMp * (imprevistosPercent / 100);
+        const totalCosto = costoMp + imprevistosValue;
+
+        const costPercentVal = parseFloat(opts.costPercent) || 100;
+        const precioSugerido = costPercentVal > 0 ? (totalCosto / (costPercentVal / 100)) : 0;
+
+        return { costoMp, costoPp, imprevistosValue, totalCosto, costPercent: costPercentVal, precioSugerido };
+    }
+
+    /**
+     * ITBIS on a price and the resulting invoice price.
+     * Empty or invalid tax percentages count as 0.
+     */
+    function calculateItbis(price, taxPercent) {
+        const tax = price * (parseFloat(taxPercent) / 100 || 0);
+        return { tax, precioFactura: price + tax };
+    }
+
+    /** Cost of goods sold and food-cost % for a period. */
+    function calculateCogs({ initialInventory, purchases, finalInventory, totalSales }) {
+        const cogs = initialInventory + purchases - finalInventory;
+        const costPercent = totalSales > 0 ? (cogs / totalSales) * 100 : 0;
+        return { cogs, costPercent };
+    }
+
+    return {
+        CONVERSIONS,
+        WEIGHT_VOLUME_UNITS,
+        toGrams,
+        calculateCostPerGram,
+        recipeLineGrams,
+        lineCost,
+        rawMaterialCost,
+        recipeYieldGrams,
+        subRecipeCostPerGram,
+        costPerStockUnit,
+        calculateRecipeMetrics,
+        calculateItbis,
+        calculateCogs,
+    };
+});
