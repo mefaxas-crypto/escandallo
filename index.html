@@ -576,11 +576,15 @@
     </div>
 
 
+    <script src="costing.js"></script>
     <script type="module">
         // --- FIREBASE SDK IMPORTS ---
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
         import { getFirestore, collection, onSnapshot, doc, getDocs, setDoc, deleteDoc, addDoc, writeBatch, updateDoc, serverTimestamp, query, orderBy, limit, getDoc, collectionGroup, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // --- COSTING LOGIC (costing.js) ---
+        const { CONVERSIONS, calculateCostPerGram, recipeLineGrams, lineCost, subRecipeCostPerGram, costPerStockUnit, calculateItbis, calculateCogs } = window.Costing;
 
         // --- FIREBASE CONFIGURATION ---
         const firebaseConfig = {
@@ -846,14 +850,7 @@
                 .filter(r => !r.isFinalDish)
                 .map(r => {
                     const recipeIngredients = r.ingredients || [];
-                    const totalCost = recipeIngredients.reduce((acc, item) => acc + (item.grams * item.costPerGram), 0);
-                    let totalGrams = 0;
-                    if (['l', 'ml', 'kg', 'lb', 'oz', 'g'].includes(r.yieldUnit)) {
-                        totalGrams = r.yield * (CONVERSIONS[r.yieldUnit] || 0);
-                    } else if (r.yieldUnit === 'un.') {
-                        totalGrams = recipeIngredients.reduce((acc, item) => acc + item.grams, 0);
-                    }
-                    const costPerGram = totalGrams > 0 ? totalCost / totalGrams : 0;
+                    const costPerGram = subRecipeCostPerGram(r);
                     return {
                         id: r.id, name: r.name, materialCode: 'N/A', costPerGram, isRecipe: true,
                         stockUnit: r.yieldUnit, currentStock: r.currentStock || 0, parStock: r.parStock || 0,
@@ -932,16 +929,6 @@
         }
 
         // --- INGREDIENT LIBRARY LOGIC ---
-        const CONVERSIONS = { g: 1, kg: 1000, lb: 453.592, oz: 28.3495, l: 1000, ml: 1, 'un.': 1 };
-        
-        function calculateCostPerGram(quantity, unit, cost) {
-            if (unit === 'un.') {
-                 const totalUnits = quantity || 1;
-                 return cost / totalUnits;
-            }
-            const totalGrams = quantity * (CONVERSIONS[unit] || 0);
-            return totalGrams > 0 ? cost / totalGrams : 0;
-        }
 
         async function handleAddIngredient(e) {
             e.preventDefault();
@@ -1305,12 +1292,7 @@
             const ingredient = combinedIngredients.find(ing => ing.id === selectedIngredientId);
             if (!ingredient) return;
 
-             let grams = 0;
-            if (ingredient.purchaseUnit === 'un.') {
-                grams = quantity * (ingredient.purchaseQuantity || 1); // Special handling for 'un.' based on its own weight if available
-            } else {
-                grams = quantity * (CONVERSIONS[unit] || 0);
-            }
+            const grams = recipeLineGrams(ingredient, quantity, unit);
 
             const ingredientCopy = JSON.parse(JSON.stringify(ingredient));
             const existingItem = currentRecipe.ingredients.find(item => item.id === selectedIngredientId);
@@ -1337,7 +1319,7 @@
             selectors.calculator.noIngredientsRow.style.display = currentRecipe.ingredients.length > 0 ? 'none' : 'table-row';
 
             currentRecipe.ingredients.forEach(item => {
-                const itemCost = item.grams * item.costPerGram;
+                const itemCost = lineCost(item);
                 const row = tableBody.insertRow();
                 const displayCost = (item.purchaseUnit === 'un.') ? item.costPerGram : item.costPerGram;
 
@@ -1549,9 +1531,7 @@
                 const row = tableBody.insertRow();
                 const stockUnit = item.isRecipe ? item.yieldUnit : item.purchaseUnit;
                 
-                const costPerUnit = item.isRecipe 
-                    ? ((item.ingredients || []).reduce((acc, i) => acc + (i.grams * i.costPerGram), 0) / (item.yield || 1))
-                    : (item.purchaseCost / (item.purchaseQuantity || 1));
+                const costPerUnit = costPerStockUnit(item);
 
                 const stockValue = (item.currentStock || 0) * costPerUnit;
                 if (!isNaN(stockValue)) {
@@ -1886,8 +1866,7 @@
             selectors.reports.summary.initialInvInput.value = initialInv.toFixed(2);
             selectors.reports.summary.finalInvInput.value = finalInv.toFixed(2);
 
-            const cogs = initialInv + totalPurchases - finalInv;
-            const costPercent = totalSales > 0 ? (cogs / totalSales) * 100 : 0;
+            const { cogs, costPercent } = calculateCogs({ initialInventory: initialInv, purchases: totalPurchases, finalInventory: finalInv, totalSales });
             
             selectors.reports.summary.cogs.textContent = `$${cogs.toFixed(2)}`;
             selectors.reports.summary.costPercent.textContent = `${costPercent.toFixed(2)}%`;
@@ -1942,8 +1921,7 @@
             weeklyReports.forEach(report => {
                 const item = document.createElement('div');
                 item.className = 'p-4 border rounded-lg bg-white/50';
-                const cogs = report.initialInventory + report.totalPurchases - report.finalInventory;
-                const costPercent = report.totalSales > 0 ? (cogs / report.totalSales) * 100 : 0;
+                const { costPercent } = calculateCogs({ initialInventory: report.initialInventory, purchases: report.totalPurchases, finalInventory: report.finalInventory, totalSales: report.totalSales });
                 item.innerHTML = `
                     <div class="flex justify-between items-center">
                         <span class="font-semibold text-lg text-[#604029]">Semana del ${report.id}</span>
@@ -1970,25 +1948,18 @@
 
             if (currentRecipe.isFinalDish) {
                 fv.precioSugerido.textContent = `$${precioSugerido.toFixed(2)}`;
-                const tax = precioSugerido * (parseFloat(selectors.calculator.summaryInputs.taxPercent.value) / 100 || 0);
+                const { tax, precioFactura } = calculateItbis(precioSugerido, selectors.calculator.summaryInputs.taxPercent.value);
                 fv.taxValue.textContent = `$${tax.toFixed(2)}`;
-                fv.precioFactura.textContent = `$${(precioSugerido + tax).toFixed(2)}`;
+                fv.precioFactura.textContent = `$${precioFactura.toFixed(2)}`;
             }
         }
 
         function calculateRecipeMetrics(recipeObject) {
-            const calc = selectors.calculator;
-            const yieldVal = recipeObject.yield || 1;
-            const costoMp = (recipeObject.ingredients || []).reduce((acc, item) => acc + (item.grams * item.costPerGram), 0);
-            const costoPp = yieldVal > 0 ? costoMp / yieldVal : 0;
-            const imprevistosPercent = parseFloat(calc.summaryInputs.imprevistosPercent.value) || 0;
-            const imprevistosValue = costoMp * (imprevistosPercent / 100);
-            const totalCosto = costoMp + imprevistosValue;
-            
-            const costPercentVal = parseFloat(calc.summaryInputs.costPercent.value) || 100;
-            const precioSugerido = costPercentVal > 0 ? (totalCosto / (costPercentVal / 100)) : 0;
-            
-            return { costoMp, costoPp, imprevistosValue, totalCosto, costPercent: costPercentVal, precioSugerido };
+            const inputs = selectors.calculator.summaryInputs;
+            return window.Costing.calculateRecipeMetrics(recipeObject, {
+                imprevistosPercent: inputs.imprevistosPercent.value,
+                costPercent: inputs.costPercent.value,
+            });
         }
         
 
