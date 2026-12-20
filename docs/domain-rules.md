@@ -27,7 +27,8 @@ every rule a test names is written here.
   `un.` line as count x pack size (2 eggs from a 30-pack as 60). When the app
   loads them it divides by the pack size saved on the line, shows the line and
   the recipe as "Revisar", and keeps the corrected amount. Saving the recipe
-  confirms it and removes the flag.
+  confirms it and removes the flag. A line with a pack size of 1 is not
+  changed by this, so it is not flagged.
 
 ## Recipes
 
@@ -45,6 +46,13 @@ every rule a test names is written here.
   (Imprevistos, %) is added to the raw material cost to give the total cost. The
   suggested price is the total cost divided by the target food-cost %. An empty
   or invalid target counts as 100%.
+
+- **R10. Recipes cost at today's price.** A recipe line always uses the
+  ingredient's current cost, not the cost it had when the line was added. A
+  sub-recipe line uses the sub-recipe's current cost, worked out the same way.
+  Flag, don't block: if the ingredient was deleted, or its purchase unit changed
+  between `un.` and weight/volume, the line keeps its saved cost and amount, and
+  the line and the recipe are marked "Revisar".
 
 ## Sales and reports
 

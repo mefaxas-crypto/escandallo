@@ -119,6 +119,15 @@ describe('R3: recipes saved before the un. fix', () => {
         close(Costing.rawMaterialCost(recipe.ingredients), 12 + 12.5);
     });
 
+    test('R3: a pack size of 1 changes nothing, so the line is not flagged', () => {
+        const single = { id: 'romaine', purchaseUnit: 'un.', purchaseQuantity: 1, costPerGram: 255, grams: 0.25 };
+        const recipe = Costing.upgradeRecipe({ ingredients: [single] });
+        assert.equal(recipe.ingredients[0].grams, 0.25);
+        assert.equal(recipe.ingredients[0].countBased, true);
+        assert.equal(recipe.ingredients[0].needsReview, undefined);
+        assert.equal(recipe.needsReview, false);
+    });
+
     test('weight lines are left alone', () => {
         const recipe = Costing.upgradeRecipe({ ingredients: [flourLine] });
         assert.deepEqual(recipe.ingredients[0], flourLine);
@@ -151,6 +160,84 @@ describe('R3: recipes saved before the un. fix', () => {
         assert.equal(cleared.ingredients[0].needsReview, undefined);
         assert.equal(cleared.ingredients[0].countBased, true);
         assert.equal(cleared.ingredients[0].grams, 2);
+    });
+});
+
+describe("R10: recipes cost at today's price", () => {
+    // Flour went from RD$0.05/g to RD$0.08/g after the recipe was saved.
+    const flour = { id: 'flour', purchaseUnit: 'kg', purchaseQuantity: 5, costPerGram: 0.08, isRecipe: false };
+    const eggs = { id: 'egg', purchaseUnit: 'un.', purchaseQuantity: 30, costPerGram: 7, isRecipe: false };
+    const flourLine = { id: 'flour', purchaseUnit: 'kg', costPerGram: 0.05, grams: 250, isRecipe: false };
+    const eggLine = { id: 'egg', purchaseUnit: 'un.', costPerGram: 6, grams: 2, countBased: true, isRecipe: false };
+
+    test('R10: a line uses the current ingredient cost', () => {
+        const [cake] = Costing.repriceRecipes([{ id: 'cake', ingredients: [flourLine, eggLine] }], [flour, eggs]);
+        assert.equal(cake.ingredients[0].costPerGram, 0.08);
+        assert.equal(cake.ingredients[1].costPerGram, 7);
+        close(Costing.rawMaterialCost(cake.ingredients), 20 + 14);
+        assert.equal(cake.needsReview, false);
+    });
+
+    test('R10: the saved recipes are not changed', () => {
+        const saved = [{ id: 'cake', ingredients: [{ ...flourLine }] }];
+        Costing.repriceRecipes(saved, [flour]);
+        assert.equal(saved[0].ingredients[0].costPerGram, 0.05);
+    });
+
+    test('R10: a sub-recipe line uses the sub-recipe at current prices', () => {
+        // Dough: 1000 g flour, yields 1 kg. At today's price it costs RD$0.08/g.
+        const dough = { id: 'dough', yield: 1, yieldUnit: 'kg', ingredients: [{ ...flourLine, grams: 1000 }] };
+        const doughLine = { id: 'dough', isRecipe: true, costPerGram: 0.05, grams: 500 };
+        const pizza = { id: 'pizza', ingredients: [doughLine] };
+        // Order should not matter: the dish can come before its sub-recipe.
+        const priced = Costing.repriceRecipes([pizza, dough], [flour]);
+        close(priced[0].ingredients[0].costPerGram, 0.08);
+        close(Costing.rawMaterialCost(priced[0].ingredients), 40);
+    });
+
+    test('R10: a deleted ingredient keeps its saved cost and is flagged', () => {
+        const [cake] = Costing.repriceRecipes([{ id: 'cake', ingredients: [flourLine, eggLine] }], [eggs]);
+        assert.equal(cake.ingredients[0].costPerGram, 0.05);
+        assert.equal(cake.ingredients[0].priceMissing, true);
+        assert.equal(cake.ingredients[0].needsReview, true);
+        assert.equal(cake.needsReview, true);
+    });
+
+    test('R10: a purchase unit switched between un. and weight is flagged', () => {
+        const eggsByKg = { ...eggs, purchaseUnit: 'kg', costPerGram: 0.1 };
+        const [cake] = Costing.repriceRecipes([{ id: 'cake', ingredients: [eggLine] }], [eggsByKg]);
+        assert.equal(cake.ingredients[0].costPerGram, 6);
+        assert.equal(cake.ingredients[0].unitChanged, true);
+        assert.equal(cake.needsReview, true);
+    });
+
+    test('R10: a change between weight units is fine (lb to kg)', () => {
+        const flourByLb = { ...flour, purchaseUnit: 'lb' };
+        const [cake] = Costing.repriceRecipes([{ id: 'cake', ingredients: [flourLine] }], [flourByLb]);
+        assert.equal(cake.ingredients[0].costPerGram, 0.08);
+        assert.equal(cake.needsReview, false);
+    });
+
+    test('R10: a sub-recipe that uses itself does not loop forever', () => {
+        const a = { id: 'a', yield: 1, yieldUnit: 'kg', ingredients: [{ id: 'b', isRecipe: true, costPerGram: 0.01, grams: 100 }] };
+        const b = { id: 'b', yield: 1, yieldUnit: 'kg', ingredients: [{ id: 'a', isRecipe: true, costPerGram: 0.02, grams: 100 }] };
+        const priced = Costing.repriceRecipes([a, b], []);
+        assert.equal(priced.length, 2);
+        assert.ok(priced.some(r => r.needsReview));
+    });
+
+    test('R10: old R3 review flags are kept', () => {
+        const flagged = { id: 'cake', needsReview: true, ingredients: [{ ...eggLine, needsReview: true }] };
+        const [cake] = Costing.repriceRecipes([flagged], [eggs]);
+        assert.equal(cake.needsReview, true);
+        assert.equal(cake.ingredients[0].needsReview, true);
+    });
+
+    test('R10: clearReviewFlags also drops the price flags', () => {
+        const [cake] = Costing.repriceRecipes([{ id: 'cake', ingredients: [flourLine] }], []);
+        const line = Costing.clearReviewFlags(cake).ingredients[0];
+        assert.equal(line.priceMissing, undefined);
+        assert.equal(line.needsReview, undefined);
     });
 });
 
