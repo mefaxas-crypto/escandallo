@@ -43,15 +43,54 @@
     }
 
     /**
-     * Grams added to a recipe when the user enters `quantity` of `unit`
-     * for `ingredient`. For ingredients bought in 'un.', the entered quantity
-     * is multiplied by the ingredient's purchase quantity, as the app does today.
+     * True for a recipe line (or ingredient) bought by the unit, such as eggs.
+     * Its `grams` field holds a count of units, and its costPerGram is the cost per unit.
+     * Sub-recipes are never count lines, even when they yield 'un.'.
+     */
+    function isCountLine(item) {
+        return !!item && !item.isRecipe && item.purchaseUnit === 'un.';
+    }
+
+    /**
+     * Amount added to a recipe when the user enters `quantity` of `unit`
+     * for `ingredient`. Rule R2: an ingredient bought in 'un.' is used by the
+     * unit, so 2 eggs is 2, whatever the pack size. Everything else is grams.
      */
     function recipeLineGrams(ingredient, quantity, unit) {
-        if (ingredient && ingredient.purchaseUnit === 'un.') {
-            return quantity * (ingredient.purchaseQuantity || 1);
+        if (isCountLine(ingredient)) {
+            return quantity;
         }
         return toGrams(quantity, unit);
+    }
+
+    /**
+     * Rule R3: recipes saved before the R2 fix stored count x pack size for
+     * 'un.' lines (2 eggs from a 30-pack as 60). Each line still carries the
+     * pack size it was multiplied by, so divide it back, mark the line
+     * countBased, and flag it for review rather than change it silently.
+     * Returns a new recipe; the one passed in is not changed.
+     */
+    function upgradeRecipe(recipe) {
+        let needsReview = false;
+        const ingredients = (recipe.ingredients || []).map(line => {
+            if (!isCountLine(line) || line.countBased) return line;
+            needsReview = true;
+            const packSize = line.purchaseQuantity || 1;
+            return { ...line, grams: line.grams / packSize, countBased: true, needsReview: true };
+        });
+        return { ...recipe, ingredients, needsReview };
+    }
+
+    /** Copy of a recipe with the R3 review flags removed, for saving once checked. */
+    function clearReviewFlags(recipe) {
+        const { needsReview, ...rest } = recipe;
+        return {
+            ...rest,
+            ingredients: (recipe.ingredients || []).map(line => {
+                const { needsReview: lineFlag, ...cleanLine } = line;
+                return cleanLine;
+            }),
+        };
     }
 
     /** Cost of one recipe line (grams x cost per gram). */
@@ -138,7 +177,10 @@
         WEIGHT_VOLUME_UNITS,
         toGrams,
         calculateCostPerGram,
+        isCountLine,
         recipeLineGrams,
+        upgradeRecipe,
+        clearReviewFlags,
         lineCost,
         rawMaterialCost,
         recipeYieldGrams,
