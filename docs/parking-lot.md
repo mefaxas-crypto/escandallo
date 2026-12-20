@@ -27,6 +27,10 @@ it from this list. Add new ideas at the bottom of the right section.
 
 ## Later
 
+- Mark dishes as side or main. TG Watercress Salad is a side; the app has no
+  way to tell them apart yet (Mikey, 2026-12-20).
+- Menu prices in USD as well as RD$, with an exchange rate set once.
+
 - Densities for liquids (oil, honey) instead of 1 ml = 1 g.
 - Waste and trim yield per ingredient (merma).
 - Sub-recipes with a yield in `un.` add egg counts and grams together (R5).
