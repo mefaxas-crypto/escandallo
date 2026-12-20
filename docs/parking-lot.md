@@ -6,8 +6,6 @@ it from this list. Add new ideas at the bottom of the right section.
 
 ## Next slices (from the XP plan)
 
-- **Save cost % and imprevistos with each dish.** The recipe and dish lists use
-  whatever is typed in the calculator boxes at that moment.
 - **Purchase log and two cost tracks.** Record each delivery; latest delivery
   cost for recipes and menus, blended average cost for inventory value.
 - **Margin engine.** Margin in RD$ per dish, a flag when a dish is over the

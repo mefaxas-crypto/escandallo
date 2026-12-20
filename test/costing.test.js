@@ -342,6 +342,46 @@ describe('R7: recipe metrics', () => {
     });
 });
 
+describe('R12: each recipe keeps its own targets', () => {
+    test('R12: defaults are 5% imprevistos and a 30% target', () => {
+        assert.deepEqual(Costing.DEFAULT_SETTINGS, { imprevistosPercent: 5, costPercent: 30 });
+        assert.ok(Object.isFrozen(Costing.DEFAULT_SETTINGS));
+    });
+
+    test('R12: a recipe without saved values uses the defaults', () => {
+        assert.deepEqual(Costing.recipeSettings({ name: 'old dish' }), { imprevistosPercent: 5, costPercent: 30 });
+    });
+
+    test('R12: saved values win', () => {
+        assert.deepEqual(Costing.recipeSettings({ imprevistosPercent: 8, costPercent: 25 }),
+            { imprevistosPercent: 8, costPercent: 25 });
+    });
+
+    test('R12: 0% imprevistos is a real choice, but a 0% target is not', () => {
+        assert.deepEqual(Costing.recipeSettings({ imprevistosPercent: 0, costPercent: 0 }),
+            { imprevistosPercent: 0, costPercent: 30 });
+    });
+
+    test('R12: empty, negative or invalid values use the defaults', () => {
+        assert.deepEqual(Costing.recipeSettings({ imprevistosPercent: '', costPercent: 'abc' }),
+            { imprevistosPercent: 5, costPercent: 30 });
+        assert.deepEqual(Costing.recipeSettings({ imprevistosPercent: -2, costPercent: -10 }),
+            { imprevistosPercent: 5, costPercent: 30 });
+    });
+
+    test('R12: numbers typed as text are accepted', () => {
+        assert.deepEqual(Costing.recipeSettings({ imprevistosPercent: '3', costPercent: '28.5' }),
+            { imprevistosPercent: 3, costPercent: 28.5 });
+    });
+
+    test('R12: the suggested price uses the dish\'s own target', () => {
+        // RD$68.38 raw cost, no imprevistos, 20% target -> RD$341.90
+        const dish = { yield: 1, imprevistosPercent: 0, costPercent: 20, ingredients: [{ grams: 1, costPerGram: 68.38 }] };
+        const m = Costing.calculateRecipeMetrics(dish, Costing.recipeSettings(dish));
+        close(m.precioSugerido, 341.9);
+    });
+});
+
 describe('R8: ITBIS', () => {
     test('18% on the suggested price', () => {
         const { tax, precioFactura } = Costing.calculateItbis(140, '18');

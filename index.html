@@ -721,7 +721,7 @@
         import { getFirestore, collection, onSnapshot, doc, getDocs, setDoc, deleteDoc, addDoc, writeBatch, updateDoc, serverTimestamp, query, orderBy, limit, getDoc, collectionGroup, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // --- COSTING LOGIC (costing.js) ---
-        const { CONVERSIONS, calculateCostPerGram, isCountLine, recipeLineGrams, upgradeRecipe, clearReviewFlags, repriceRecipes, lineCost, subRecipeCostPerGram, costPerStockUnit, calculateItbis, calculateCogs } = window.Costing;
+        const { CONVERSIONS, calculateCostPerGram, isCountLine, recipeLineGrams, upgradeRecipe, clearReviewFlags, repriceRecipes, recipeSettings, DEFAULT_SETTINGS, lineCost, subRecipeCostPerGram, costPerStockUnit, calculateItbis, calculateCogs } = window.Costing;
 
         // --- FIREBASE CONFIGURATION ---
         const firebaseConfig = {
@@ -812,9 +812,9 @@
         }
 
         // Food cost % against the target: green at or under, amber up to 5 points over, red beyond.
+        // R12: each dish has its own target; this default is for reports and old dishes.
         function foodCostTarget() {
-            const t = parseFloat(selectors.calculator.summaryInputs.costPercent.value);
-            return t > 0 ? t : 30;
+            return DEFAULT_SETTINGS.costPercent;
         }
         function costBadge(percent, target = foodCostTarget()) {
             if (!isFinite(percent)) return '';
@@ -1027,8 +1027,6 @@
             calc.recipeTypeToggle.addEventListener('change', handleRecipeTypeChange);
             calc.saveRecipeBtn.addEventListener('click', handleSaveRecipe);
             Object.values(calc.summaryInputs).forEach(input => input.addEventListener('input', calculateSummary));
-            // The cost target also drives the colors on Platos
-            calc.summaryInputs.costPercent.addEventListener('change', renderFinalDishes);
 
             const filterInputs = { ingredients: 'ingredient-filter', recipes: 'recipe-filter', inventory: 'inventory-filter' };
             const filterRenderers = { ingredients: renderIngredientLibrary, recipes: renderAllRecipesView, inventory: renderInventoryView };
@@ -1666,6 +1664,7 @@
             currentRecipe.yield = yieldValue;
             currentRecipe.yieldUnit = yieldUnit;
             currentRecipe.menuId = currentRecipe.isFinalDish ? menuId : null;
+            Object.assign(currentRecipe, settingsFromInputs()); // R12
             
             // Saving a recipe confirms any quantities flagged for review (R3).
             const recipeToSave = clearReviewFlags(JSON.parse(JSON.stringify(currentRecipe)));
@@ -1950,7 +1949,22 @@
             calc.recipeName.value = '';
             calc.recipeYield.value = '1';
             calc.recipeYieldUnit.value = '';
+            setSettingsInputs(DEFAULT_SETTINGS);
             renderRecipeTable();
+        }
+
+        // R12: the calculator's Imprevistos and % de Costo boxes belong to the recipe being edited.
+        function setSettingsInputs(settings) {
+            const inputs = selectors.calculator.summaryInputs;
+            inputs.imprevistosPercent.value = settings.imprevistosPercent;
+            inputs.costPercent.value = settings.costPercent;
+        }
+        function settingsFromInputs() {
+            const inputs = selectors.calculator.summaryInputs;
+            return recipeSettings({
+                imprevistosPercent: inputs.imprevistosPercent.value,
+                costPercent: inputs.costPercent.value,
+            });
         }
 
         // "Limpiar receta" button: clears the form but keeps a copy so it can be undone.
@@ -1968,6 +1982,7 @@
                 yieldUnit: calc.recipeYieldUnit.value,
                 isFinal: calc.recipeTypeToggle.checked,
                 menuId: calc.menuSelect.value,
+                settings: settingsFromInputs(),
             };
             handleClearRecipe();
             showNotification('Receta limpiada.', false, {
@@ -1979,6 +1994,7 @@
                     calc.recipeYieldUnit.value = backup.yieldUnit;
                     calc.recipeTypeToggle.checked = backup.isFinal;
                     calc.menuSelect.value = backup.menuId;
+                    setSettingsInputs(backup.settings);
                     updateUIVisibility();
                     renderRecipeTable();
                     showNotification('Receta restaurada.');
@@ -2059,9 +2075,8 @@
         function renderFinalDishesInner() {
             const dashboard = selectors.dishes.dashboard;
             dashboard.innerHTML = '';
-            const target = foodCostTarget();
             document.getElementById('dishes-target-legend').innerHTML =
-                `Meta de costo: <strong>${pct(target)}</strong> <span class="text-gray-700">(se cambia en Plantilla de Receta, "% de Costo")</span><br>` +
+                `Cada plato tiene su propia meta de costo ("% de Costo"), que se guarda con el plato. Sin meta guardada: <strong>${pct(foodCostTarget())}</strong>.<br>` +
                 `<span aria-hidden="true">✓</span> en meta · <span aria-hidden="true">!</span> hasta 5 puntos sobre · <span aria-hidden="true">▲</span> más de 5 puntos sobre`;
 
             if (menus.length === 0) {
@@ -2108,7 +2123,7 @@
                                             <td class="table-cell num">
                                                 <input type="number" step="0.01" min="0" inputmode="decimal" value="${r.finalPrice ?? ''}" data-id="${esc(r.dish.id)}" data-focus-key="price-${esc(r.dish.id)}" aria-label="Precio final de ${esc(r.name)}" class="final-price-input w-28 px-2 py-1 border rounded-md text-right">
                                             </td>
-                                            <td class="final-cost-percent-cell table-cell num">${r.finalPct == null ? '<span class="text-gray-600">—</span>' : costBadge(r.finalPct, target)}</td>
+                                            <td class="final-cost-percent-cell table-cell num">${r.finalPct == null ? '<span class="text-gray-600">—</span>' : costBadge(r.finalPct, r.costPercent)}</td>
                                             <td class="table-cell text-right space-x-2 whitespace-nowrap">
                                                 <button data-id="${esc(r.dish.id)}" class="edit-recipe-btn text-[#604029] hover:underline text-sm font-semibold" aria-label="Editar ${esc(r.name)}">Editar</button>
                                                 <button data-id="${esc(r.dish.id)}" class="delete-recipe-btn text-red-700 hover:underline text-sm font-semibold" aria-label="Borrar ${esc(r.name)}">Borrar</button>
@@ -2156,12 +2171,14 @@
             let totalSuggestedCostPercent = 0;
             let totalFinalCostPercent = 0;
             let finalCostCount = 0;
+            let totalTarget = 0;
 
             menuDishes.forEach(dish => {
                 const { costPercent, costoPp } = calculateRecipeMetrics(dish);
                 totalSuggestedCostPercent += costPercent;
                 if (dish.finalPrice) {
                     totalFinalCostPercent += (costoPp / dish.finalPrice) * 100;
+                    totalTarget += costPercent;
                     finalCostCount++;
                 }
             });
@@ -2169,7 +2186,7 @@
             document.getElementById(`menu-suggested-cost-${menuId}`).textContent =
                 menuDishes.length > 0 ? pct(totalSuggestedCostPercent / menuDishes.length) : '—';
             document.getElementById(`menu-final-cost-${menuId}`).innerHTML =
-                finalCostCount > 0 ? costBadge(totalFinalCostPercent / finalCostCount) : '—';
+                finalCostCount > 0 ? costBadge(totalFinalCostPercent / finalCostCount, totalTarget / finalCostCount) : '—';
         }
 
         function handleEditRecipe(recipeId) {
@@ -2184,6 +2201,7 @@
             calc.recipeYieldUnit.value = currentRecipe.yieldUnit;
             calc.recipeTypeToggle.checked = currentRecipe.isFinalDish;
             calc.menuSelect.value = currentRecipe.menuId || '';
+            setSettingsInputs(recipeSettings(currentRecipe));
             
             updateUIVisibility();
             renderRecipeTable();
@@ -2628,7 +2646,8 @@
 
         // --- CALCULATION LOGIC ---
         function calculateSummary() {
-            const { costoMp, costoPp, imprevistosValue, totalCosto, precioSugerido } = calculateRecipeMetrics(currentRecipe);
+            // The recipe being edited uses what is typed in the boxes; saved recipes use their own values (R12).
+            const { costoMp, costoPp, imprevistosValue, totalCosto, precioSugerido } = calculateRecipeMetrics(currentRecipe, settingsFromInputs());
             const fv = selectors.calculator.summaryValues;
 
             fv.costoMp.textContent = money(costoMp);
@@ -2644,12 +2663,8 @@
             }
         }
 
-        function calculateRecipeMetrics(recipeObject) {
-            const inputs = selectors.calculator.summaryInputs;
-            return window.Costing.calculateRecipeMetrics(recipeObject, {
-                imprevistosPercent: inputs.imprevistosPercent.value,
-                costPercent: inputs.costPercent.value,
-            });
+        function calculateRecipeMetrics(recipeObject, settings = recipeSettings(recipeObject)) {
+            return window.Costing.calculateRecipeMetrics(recipeObject, settings);
         }
         
 
