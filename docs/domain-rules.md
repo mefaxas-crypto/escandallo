@@ -27,7 +27,8 @@ every rule a test names is written here.
   `un.` line as count x pack size (2 eggs from a 30-pack as 60). When the app
   loads them it divides by the pack size saved on the line, shows the line and
   the recipe as "Revisar", and keeps the corrected amount. Saving the recipe
-  confirms it and removes the flag.
+  confirms it and removes the flag. A line with a pack size of 1 is not
+  changed by this, so it is not flagged.
 
 ## Recipes
 

@@ -119,6 +119,15 @@ describe('R3: recipes saved before the un. fix', () => {
         close(Costing.rawMaterialCost(recipe.ingredients), 12 + 12.5);
     });
 
+    test('R3: a pack size of 1 changes nothing, so the line is not flagged', () => {
+        const single = { id: 'romaine', purchaseUnit: 'un.', purchaseQuantity: 1, costPerGram: 255, grams: 0.25 };
+        const recipe = Costing.upgradeRecipe({ ingredients: [single] });
+        assert.equal(recipe.ingredients[0].grams, 0.25);
+        assert.equal(recipe.ingredients[0].countBased, true);
+        assert.equal(recipe.ingredients[0].needsReview, undefined);
+        assert.equal(recipe.needsReview, false);
+    });
+
     test('weight lines are left alone', () => {
         const recipe = Costing.upgradeRecipe({ ingredients: [flourLine] });
         assert.deepEqual(recipe.ingredients[0], flourLine);

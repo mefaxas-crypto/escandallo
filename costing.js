@@ -74,8 +74,10 @@
         let needsReview = false;
         const ingredients = (recipe.ingredients || []).map(line => {
             if (!isCountLine(line) || line.countBased) return line;
-            needsReview = true;
             const packSize = line.purchaseQuantity || 1;
+            // A pack size of 1 leaves the amount as it was, so there is nothing to review.
+            if (packSize === 1) return { ...line, countBased: true };
+            needsReview = true;
             return { ...line, grams: line.grams / packSize, countBased: true, needsReview: true };
         });
         return { ...recipe, ingredients, needsReview };
