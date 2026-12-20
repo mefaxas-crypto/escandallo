@@ -5,7 +5,7 @@ const Costing = require('../costing.js');
 const close = (actual, expected, eps = 1e-9) =>
     assert.ok(Math.abs(actual - expected) < eps, `expected ${expected}, got ${actual}`);
 
-describe('unit conversions', () => {
+describe('R1: unit conversions', () => {
     test('converts each unit to grams', () => {
         assert.equal(Costing.toGrams(2, 'kg'), 2000);
         assert.equal(Costing.toGrams(1, 'lb'), 453.592);
@@ -26,7 +26,7 @@ describe('unit conversions', () => {
     });
 });
 
-describe('cost per gram of a purchased ingredient', () => {
+describe('R1: cost per gram of a purchased ingredient', () => {
     test('kg purchase', () => {
         // 5 kg of flour for $250 -> $0.05/g
         close(Costing.calculateCostPerGram(5, 'kg', 250), 0.05);
@@ -55,7 +55,7 @@ describe('cost per gram of a purchased ingredient', () => {
     });
 });
 
-describe('recipe lines', () => {
+describe('R4: recipe lines', () => {
     const flour = { purchaseUnit: 'kg', purchaseQuantity: 5, costPerGram: 0.05 };
 
     test('converts the entered quantity to grams', () => {
@@ -104,7 +104,7 @@ describe('recipe lines', () => {
     });
 });
 
-describe('recipes saved before the un. fix (R3)', () => {
+describe('R3: recipes saved before the un. fix', () => {
     // Old lines stored count x pack size: 2 eggs from a 30-pack were saved as 60.
     const oldEggLine = { id: 'egg', purchaseUnit: 'un.', purchaseQuantity: 30, costPerGram: 6, grams: 60 };
     const flourLine = { id: 'flour', purchaseUnit: 'kg', purchaseQuantity: 5, costPerGram: 0.05, grams: 250 };
@@ -154,7 +154,7 @@ describe('recipes saved before the un. fix (R3)', () => {
     });
 });
 
-describe('sub-recipe costs', () => {
+describe('R5: sub-recipe costs', () => {
     // A sauce: 1000 g tomato at $0.02/g + 100 g oil at $0.10/g = $30
     const sauceIngredients = [
         { grams: 1000, costPerGram: 0.02 },
@@ -210,7 +210,7 @@ describe('sub-recipe costs', () => {
     });
 });
 
-describe('inventory cost per stock unit', () => {
+describe('R6: inventory cost per stock unit', () => {
     test('ingredient: purchase cost / purchase quantity', () => {
         assert.equal(Costing.costPerStockUnit({ purchaseCost: 250, purchaseQuantity: 5 }), 50);
     });
@@ -221,7 +221,7 @@ describe('inventory cost per stock unit', () => {
     });
 });
 
-describe('recipe metrics', () => {
+describe('R7: recipe metrics', () => {
     // $40 of ingredients, 4 portions
     const dish = { yield: 4, ingredients: [{ grams: 800, costPerGram: 0.05 }] };
 
@@ -255,7 +255,7 @@ describe('recipe metrics', () => {
     });
 });
 
-describe('ITBIS', () => {
+describe('R8: ITBIS', () => {
     test('18% on the suggested price', () => {
         const { tax, precioFactura } = Costing.calculateItbis(140, '18');
         close(tax, 25.2);
@@ -282,7 +282,7 @@ describe('ITBIS', () => {
     });
 });
 
-describe('weekly cost of goods sold', () => {
+describe('R9: weekly cost of goods sold', () => {
     test('initial + purchases - final, as % of sales', () => {
         const r = Costing.calculateCogs({ initialInventory: 1000, purchases: 500, finalInventory: 700, totalSales: 2500 });
         assert.equal(r.cogs, 800);
