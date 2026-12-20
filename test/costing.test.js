@@ -77,18 +77,80 @@ describe('recipe lines', () => {
         assert.equal(Costing.rawMaterialCost([]), 0);
     });
 
-    test("'un.' ingredient: current behaviour multiplies by the pack size", () => {
+    // R2: an ingredient bought by the unit is used by the unit.
+    test("R2: 'un.' ingredient: the entered quantity is a count of units", () => {
         const eggs = { purchaseUnit: 'un.', purchaseQuantity: 30, costPerGram: 6 };
         // The unit select is ignored for 'un.' ingredients.
-        assert.equal(Costing.recipeLineGrams(eggs, 2, 'g'), 60);
+        assert.equal(Costing.recipeLineGrams(eggs, 2, 'un.'), 2);
+        assert.equal(Costing.recipeLineGrams(eggs, 2, 'g'), 2);
     });
 
-    test("'un.' ingredient: using 2 eggs should cost 2 eggs", {
-        todo: 'Known bug: 2 eggs from a 30-pack at $6 each cost $360 instead of $12',
-    }, () => {
+    test("R2: using 2 eggs from a 30-pack at RD$6 each costs RD$12", () => {
         const eggs = { purchaseUnit: 'un.', purchaseQuantity: 30, costPerGram: 6 };
-        const grams = Costing.recipeLineGrams(eggs, 2, 'g');
+        const grams = Costing.recipeLineGrams(eggs, 2, 'un.');
         assert.equal(Costing.lineCost({ grams, costPerGram: eggs.costPerGram }), 12);
+    });
+
+    test('R2: half an egg is allowed', () => {
+        const eggs = { purchaseUnit: 'un.', purchaseQuantity: 30, costPerGram: 6 };
+        assert.equal(Costing.lineCost({ grams: Costing.recipeLineGrams(eggs, 0.5, 'un.'), costPerGram: 6 }), 3);
+    });
+
+    test('isCountLine: only purchased ingredients bought in un. are counted', () => {
+        assert.equal(Costing.isCountLine({ purchaseUnit: 'un.' }), true);
+        assert.equal(Costing.isCountLine({ purchaseUnit: 'kg' }), false);
+        assert.equal(Costing.isCountLine({ isRecipe: true, yieldUnit: 'un.' }), false);
+        assert.equal(Costing.isCountLine(undefined), false);
+    });
+});
+
+describe('recipes saved before the un. fix (R3)', () => {
+    // Old lines stored count x pack size: 2 eggs from a 30-pack were saved as 60.
+    const oldEggLine = { id: 'egg', purchaseUnit: 'un.', purchaseQuantity: 30, costPerGram: 6, grams: 60 };
+    const flourLine = { id: 'flour', purchaseUnit: 'kg', purchaseQuantity: 5, costPerGram: 0.05, grams: 250 };
+
+    test('an old un. line is turned back into its count and flagged for review', () => {
+        const recipe = Costing.upgradeRecipe({ name: 'Flan', ingredients: [oldEggLine, flourLine] });
+        const egg = recipe.ingredients[0];
+        assert.equal(egg.grams, 2);
+        assert.equal(egg.countBased, true);
+        assert.equal(egg.needsReview, true);
+        assert.equal(recipe.needsReview, true);
+        close(Costing.rawMaterialCost(recipe.ingredients), 12 + 12.5);
+    });
+
+    test('weight lines are left alone', () => {
+        const recipe = Costing.upgradeRecipe({ ingredients: [flourLine] });
+        assert.deepEqual(recipe.ingredients[0], flourLine);
+        assert.equal(recipe.needsReview, false);
+    });
+
+    test('lines saved after the fix are not divided again', () => {
+        const newEgg = { ...oldEggLine, grams: 2, countBased: true };
+        const recipe = Costing.upgradeRecipe({ ingredients: [newEgg] });
+        assert.equal(recipe.ingredients[0].grams, 2);
+        assert.equal(recipe.needsReview, false);
+    });
+
+    test('the saved recipe object is not changed', () => {
+        const saved = { ingredients: [{ ...oldEggLine }] };
+        Costing.upgradeRecipe(saved);
+        assert.equal(saved.ingredients[0].grams, 60);
+    });
+
+    test('a missing pack size counts as 1, and a missing list is fine', () => {
+        const recipe = Costing.upgradeRecipe({ ingredients: [{ purchaseUnit: 'un.', grams: 3, costPerGram: 1 }] });
+        assert.equal(recipe.ingredients[0].grams, 3);
+        assert.deepEqual(Costing.upgradeRecipe({}).ingredients, []);
+    });
+
+    test('clearReviewFlags removes the flags once the recipe is saved', () => {
+        const flagged = Costing.upgradeRecipe({ ingredients: [oldEggLine] });
+        const cleared = Costing.clearReviewFlags(flagged);
+        assert.equal(cleared.needsReview, undefined);
+        assert.equal(cleared.ingredients[0].needsReview, undefined);
+        assert.equal(cleared.ingredients[0].countBased, true);
+        assert.equal(cleared.ingredients[0].grams, 2);
     });
 });
 

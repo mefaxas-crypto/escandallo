@@ -721,7 +721,7 @@
         import { getFirestore, collection, onSnapshot, doc, getDocs, setDoc, deleteDoc, addDoc, writeBatch, updateDoc, serverTimestamp, query, orderBy, limit, getDoc, collectionGroup, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // --- COSTING LOGIC (costing.js) ---
-        const { CONVERSIONS, calculateCostPerGram, recipeLineGrams, lineCost, subRecipeCostPerGram, costPerStockUnit, calculateItbis, calculateCogs } = window.Costing;
+        const { CONVERSIONS, calculateCostPerGram, isCountLine, recipeLineGrams, upgradeRecipe, clearReviewFlags, lineCost, subRecipeCostPerGram, costPerStockUnit, calculateItbis, calculateCogs } = window.Costing;
 
         // --- FIREBASE CONFIGURATION ---
         const firebaseConfig = {
@@ -1153,7 +1153,8 @@
                 updateCombinedIngredientsAndRender();
             }, onListenError));
             dataUnsubscribers.push(onSnapshot(recipesCol, snapshot => {
-                savedRecipes = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                // R3: recipes saved before the un. fix are corrected on load and flagged for review.
+                savedRecipes = snapshot.docs.map(doc => upgradeRecipe({ id: doc.id, ...doc.data() }));
                 updateCombinedIngredientsAndRender();
             }, onListenError));
             dataUnsubscribers.push(onSnapshot(menusCol, snapshot => {
@@ -1662,7 +1663,8 @@
             currentRecipe.yieldUnit = yieldUnit;
             currentRecipe.menuId = currentRecipe.isFinalDish ? menuId : null;
             
-            const recipeToSave = JSON.parse(JSON.stringify(currentRecipe));
+            // Saving a recipe confirms any quantities flagged for review (R3).
+            const recipeToSave = clearReviewFlags(JSON.parse(JSON.stringify(currentRecipe)));
             const recipeId = recipeToSave.id;
             delete recipeToSave.id;
              if (!recipeToSave.currentStock) recipeToSave.currentStock = 0;
@@ -1856,6 +1858,8 @@
                 existingItem.grams += grams;
             } else if (ingredientCopy) {
                 ingredientCopy.grams = grams;
+                // R2: lines for ingredients bought by the unit hold a count, not grams.
+                if (isCountLine(ingredientCopy)) ingredientCopy.countBased = true;
                 ingredientCopy.recipeIngredientId = Date.now();
                 currentRecipe.ingredients.push(ingredientCopy);
             }
@@ -1877,15 +1881,19 @@
 
             currentRecipe.ingredients.forEach(item => {
                 const itemCost = lineCost(item);
+                const lineUnit = isCountLine(item) ? 'un.' : 'g';
+                const reviewBadge = item.needsReview
+                    ? ` <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900" title="Cantidad corregida: antes se multiplicaba por el tamaño del paquete. Revise y guarde para confirmar.">Revisar</span>`
+                    : '';
                 const row = tableBody.insertRow();
 
                 row.innerHTML = `
                     <td class="table-cell text-gray-600">${esc(item.materialCode || 'N/A')}</td>
-                    <td class="table-cell font-medium">${esc(item.name)}</td>
+                    <td class="table-cell font-medium">${esc(item.name)}${reviewBadge}</td>
                     <td class="table-cell num">
-                        <input type="number" step="any" min="0" inputmode="decimal" value="${Number(item.grams.toFixed(2))}" data-id="${item.recipeIngredientId}" aria-label="Cantidad en gramos de ${esc(item.name)}" class="grams-input w-24 px-2 py-1 border rounded-md text-right">
+                        <input type="number" step="any" min="0" inputmode="decimal" value="${Number(item.grams.toFixed(2))}" data-id="${item.recipeIngredientId}" aria-label="Cantidad en ${lineUnit === 'un.' ? 'unidades' : 'gramos'} de ${esc(item.name)}" class="grams-input w-24 px-2 py-1 border rounded-md text-right">
                     </td>
-                    <td class="table-cell text-gray-600">g</td>
+                    <td class="table-cell text-gray-600">${lineUnit}</td>
                     <td class="table-cell num text-gray-600">${unitCostLabel(item)}</td>
                     <td class="table-cell num font-semibold line-cost">${money(itemCost)}</td>
                     <td class="table-cell text-right">
@@ -1988,7 +1996,7 @@
                 const { totalCosto } = calculateRecipeMetrics(recipe);
                 const row = tableBody.insertRow();
                 row.innerHTML = `
-                    <td class="table-cell font-medium">${esc(recipe.name)}</td>
+                    <td class="table-cell font-medium">${esc(recipe.name)}${recipe.needsReview ? ` <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900" title="Tiene cantidades por unidad corregidas. Ábrala con Editar, revise y guarde.">Revisar</span>` : ''}</td>
                     <td class="table-cell">${recipe.isFinalDish ? 'Plato Final' : 'Producto Interno'}</td>
                     <td class="table-cell num">${money(totalCosto)}</td>
                     <td class="table-cell num">${qty(recipe.yield)} ${esc(recipe.yieldUnit)}</td>
@@ -2168,6 +2176,9 @@
             updateUIVisibility();
             renderRecipeTable();
             switchView('calculator');
+            if (currentRecipe.needsReview) {
+                showNotification("Se corrigieron cantidades por unidad (marcadas \"Revisar\"). Revise y guarde para confirmar.");
+            }
         }
 
         // --- INVENTORY VIEW ---
