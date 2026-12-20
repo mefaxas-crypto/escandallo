@@ -57,7 +57,8 @@ every rule a test names is written here.
 ## Importing data
 
 - **R11. Imported prices.** An ingredient imported from MioBrain or SAP costs
-  its price divided by the grams in one SAP unit (`g_per_unit`). A price of 0
+  its price divided by the grams in one SAP unit (`g_per_unit`). It is named
+  with its SAP description and coded with its SAP code. A price of 0
   or 1 counts as missing: the ingredient is still imported, costs 0, and is
   marked "Revisar". Amounts in imported recipes are net grams. A sub-recipe's
   yield is its `yield_g`. Example: TG Watercress Salad costs RD$68.38 per side

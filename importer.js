@@ -32,11 +32,13 @@
         const missing = isMissingPrice(src.price_dop);
         // One SAP unit of exactly 1 lb reads better as lb; anything else is kept in grams.
         const byPound = Math.abs(src.g_per_unit - GRAMS_PER_LB) < 1e-6;
+        // Ingredients carry their SAP name, as in SAP and the old Escandallo data.
+        const name = src.sap_description || src.name;
         const ingredient = {
             id: String(src.sap_code),
-            name: src.name,
+            name,
             materialCode: String(src.sap_code),
-            sapDescription: src.sap_description || '',
+            mioBrainName: src.name,
             purchaseQuantity: byPound ? 1 : src.g_per_unit,
             purchaseUnit: byPound ? 'lb' : 'g',
             purchaseCost: missing ? 0 : src.price_dop,
@@ -46,7 +48,7 @@
         };
         if (missing) {
             ingredient.needsReview = true;
-            warnings.push({ ingredient: src.name, problem: 'price missing (0 or 1)' });
+            warnings.push({ ingredient: name, problem: 'price missing (0 or 1)' });
         }
         return ingredient;
     }
@@ -61,7 +63,8 @@
         const opts = options || {};
         const warnings = [];
         const ingredients = (data.ingredients || []).map(src => toIngredient(src, warnings));
-        const ingredientByName = new Map(ingredients.map(i => [i.name, i]));
+        // Recipe lines in the export name ingredients by their MioBrain name.
+        const ingredientByName = new Map(ingredients.map(i => [i.mioBrainName, i]));
         const subIdByName = new Map((data.subrecipes || []).map(s => [s.name, slug(s.name)]));
         let lineId = 1;
 

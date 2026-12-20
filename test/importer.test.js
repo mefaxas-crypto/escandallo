@@ -15,14 +15,20 @@ describe('R11: importing the MioBrain export', () => {
 
     test('R11: imports every ingredient with its SAP code and price per gram', () => {
         assert.equal(data.ingredients.length, 13);
-        const arugula = data.ingredients.find(i => i.name === 'Arugula');
-        assert.equal(arugula.id, '1000103');
+        const arugula = data.ingredients.find(i => i.id === '1000103');
         assert.equal(arugula.materialCode, '1000103');
         close(arugula.costPerGram, 1122 / 680.39, 1e-9);
     });
 
+    test('R11: ingredients are named with the SAP description, in recipes too', () => {
+        assert.equal(data.ingredients.find(i => i.id === '1000103').name, 'ARUGULA BABY 1.5LB');
+        const dish = data.recipes.find(r => r.isFinalDish);
+        assert.deepEqual(dish.ingredients.map(l => l.name),
+            ['ARUGULA BABY 1.5LB', 'LECHUGA RADICCIO', 'Slow-Roasted Bugalú', 'Sherry Vinaigrette']);
+    });
+
     test('R11: a SAP unit of exactly 1 lb is kept as lb', () => {
-        const radicchio = data.ingredients.find(i => i.name === 'Radicchio');
+        const radicchio = data.ingredients.find(i => i.id === '1001453');
         assert.equal(radicchio.purchaseUnit, 'lb');
         assert.equal(radicchio.purchaseQuantity, 1);
         assert.equal(radicchio.purchaseCost, 450);
@@ -59,12 +65,12 @@ describe('R11: importing the MioBrain export', () => {
         odd.ingredients.find(i => i.name === 'Honey').price_dop = 1;
         odd.ingredients.find(i => i.name === 'Sugar').price_dop = 0;
         const out = Importer.fromMioBrain(odd, { menuName: 'TG' });
-        for (const name of ['Honey', 'Sugar']) {
+        for (const name of ['MIEL DE ABEJAS', 'AZUCAR REFINADA SACO 125 LB']) {
             const ing = out.ingredients.find(i => i.name === name);
             assert.equal(ing.costPerGram, 0);
             assert.equal(ing.needsReview, true);
         }
-        assert.deepEqual(out.warnings.map(w => w.ingredient).sort(), ['Honey', 'Sugar']);
+        assert.deepEqual(out.warnings.map(w => w.ingredient).sort(), ['AZUCAR REFINADA SACO 125 LB', 'MIEL DE ABEJAS']);
     });
 
     test('R11: a line naming an unknown ingredient is reported, not dropped silently', () => {
