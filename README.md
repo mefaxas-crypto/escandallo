@@ -24,6 +24,19 @@ which `index.html` loads as a plain script. Run the tests with Node 18+:
 npm test
 ```
 
+GitHub Actions runs the tests on every pull request, and the site is only
+published when they pass.
+
+## How we work
+
+Small slices, tests first (Extreme Programming):
+
+- `docs/domain-rules.md` holds the costing rules in plain language. Change a
+  rule there first, then write a failing test that names it, then the code.
+  `npm test` fails if a rule has no test.
+- `docs/parking-lot.md` holds ideas that are not being built yet.
+- One slice per pull request, small enough to check against a real dish.
+
 ## Login and access
 
 The app requires a real login (Google or email + password). Only accounts listed in the

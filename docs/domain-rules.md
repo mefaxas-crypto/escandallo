@@ -1,15 +1,25 @@
 # Domain rules
 
-Plain-language rules for how Escandallo calculates costs. Each rule has tests in
-`test/` that name it (for example `R2: ...`). To change a rule, change this file
-and its tests first, then the code.
+Plain-language rules for how Escandallo calculates costs. Money is in RD$.
 
-## Ingredients and recipe lines
+How we work with this file:
 
-- **R1. Cost basis of an ingredient.** An ingredient bought by weight or volume
-  costs its purchase price divided by its weight in grams (1 ml counts as 1 g).
-  An ingredient bought by the unit (`un.`) costs its purchase price divided by
-  the number of units. Example: 30 eggs for RD$180 cost RD$6 each.
+1. To change how a number is calculated, change the rule here first.
+2. Then write a test that names the rule (for example `R2: ...`) and watch it fail.
+3. Then change the code until the test passes.
+
+`npm test` checks that every rule here is named by at least one test, and that
+every rule a test names is written here.
+
+## Ingredients
+
+- **R1. Units and cost basis.** Amounts are tracked in grams: 1 kg = 1000 g,
+  1 lb = 453.592 g, 1 oz = 28.3495 g, and liquids count 1 ml as 1 g (1 l = 1000 g).
+  An ingredient bought by weight or volume costs its purchase price divided by
+  its grams. An ingredient bought by the unit (`un.`) costs its purchase price
+  divided by the number of units. Example: 5 kg of flour for RD$250 costs
+  RD$0.05 per gram; 30 eggs for RD$180 cost RD$6 each. A missing or unknown
+  amount gives a cost of 0, never an error.
 - **R2. An ingredient bought by the unit is used by the unit.** In a recipe, the
   quantity of a `un.` ingredient is a count of units, whatever the pack size.
   Example: 2 eggs from a 30-pack at RD$6 each cost RD$12. Half an egg is allowed.
@@ -18,3 +28,28 @@ and its tests first, then the code.
   loads them it divides by the pack size saved on the line, shows the line and
   the recipe as "Revisar", and keeps the corrected amount. Saving the recipe
   confirms it and removes the flag.
+
+## Recipes
+
+- **R4. Raw material cost (Costo M.P.).** Each recipe line costs its amount times
+  its cost per gram (or per unit, under R2). The recipe's raw material cost is
+  the sum of its lines.
+- **R5. Sub-recipes (productos internos).** A sub-recipe used as an ingredient
+  costs its raw material cost divided by its yield in grams. A yield in `un.`
+  is taken as the total amount of its ingredients. A missing yield gives 0.
+- **R6. Inventory value.** One stock unit of an ingredient is worth its purchase
+  cost divided by its purchase quantity. One stock unit of a sub-recipe is worth
+  its raw material cost divided by its yield.
+- **R7. Dish cost and suggested price.** Cost per portion (Costo P/P) is the raw
+  material cost divided by the yield (a missing yield counts as 1). Contingency
+  (Imprevistos, %) is added to the raw material cost to give the total cost. The
+  suggested price is the total cost divided by the target food-cost %. An empty
+  or invalid target counts as 100%.
+
+## Sales and reports
+
+- **R8. ITBIS.** Tax is the price times the ITBIS % (18% by default). The invoice
+  price is the price plus the tax. An empty or invalid % means no tax.
+- **R9. Weekly cost of goods sold.** Cost of goods sold is opening inventory plus
+  purchases minus closing inventory. Food-cost % is that divided by total sales;
+  with no sales it is 0%.
