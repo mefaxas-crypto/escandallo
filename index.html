@@ -721,7 +721,7 @@
         import { getFirestore, collection, onSnapshot, doc, getDocs, setDoc, deleteDoc, addDoc, writeBatch, updateDoc, serverTimestamp, query, orderBy, limit, getDoc, collectionGroup, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
         // --- COSTING LOGIC (costing.js) ---
-        const { CONVERSIONS, calculateCostPerGram, isCountLine, recipeLineGrams, upgradeRecipe, clearReviewFlags, lineCost, subRecipeCostPerGram, costPerStockUnit, calculateItbis, calculateCogs } = window.Costing;
+        const { CONVERSIONS, calculateCostPerGram, isCountLine, recipeLineGrams, upgradeRecipe, clearReviewFlags, repriceRecipes, lineCost, subRecipeCostPerGram, costPerStockUnit, calculateItbis, calculateCogs } = window.Costing;
 
         // --- FIREBASE CONFIGURATION ---
         const firebaseConfig = {
@@ -748,7 +748,8 @@
         const dailySalesCol = collection(db, 'dailySales');
 
         let ingredients = []; 
-        let savedRecipes = []; 
+        let storedRecipes = []; // recipes as saved in Firestore (after R3)
+        let savedRecipes = []; // the same recipes priced at today's ingredient costs (R10)
         let menus = [];
         let inventorySnapshots = [];
         let weeklyReports = [];
@@ -1131,6 +1132,7 @@
             dataUnsubscribers.forEach(unsub => unsub());
             dataUnsubscribers = [];
             ingredients = [];
+            storedRecipes = [];
             savedRecipes = [];
             menus = [];
             inventorySnapshots = [];
@@ -1154,7 +1156,7 @@
             }, onListenError));
             dataUnsubscribers.push(onSnapshot(recipesCol, snapshot => {
                 // R3: recipes saved before the un. fix are corrected on load and flagged for review.
-                savedRecipes = snapshot.docs.map(doc => upgradeRecipe({ id: doc.id, ...doc.data() }));
+                storedRecipes = snapshot.docs.map(doc => upgradeRecipe({ id: doc.id, ...doc.data() }));
                 updateCombinedIngredientsAndRender();
             }, onListenError));
             dataUnsubscribers.push(onSnapshot(menusCol, snapshot => {
@@ -1257,6 +1259,8 @@
         }
 
         function updateCombinedIngredients() {
+            // R10: every recipe and dish is costed at today's ingredient prices.
+            savedRecipes = repriceRecipes(storedRecipes, ingredients);
             const internalProductsAsIngredients = savedRecipes
                 .filter(r => !r.isFinalDish)
                 .map(r => {
@@ -1873,6 +1877,14 @@
             selectors.calculator.ingredientSearchInput.focus();
         }
 
+        // Why a recipe line is marked "Revisar" (rules R3 and R10).
+        function lineReviewReason(item) {
+            if (item.priceMissing) return 'Este ingrediente ya no existe: se usa el último costo guardado. Quítelo o reemplácelo.';
+            if (item.unitChanged) return 'La unidad de compra cambió (unidades ↔ peso): se usa el último costo guardado. Quite la línea y vuelva a añadirla.';
+            if (item.circular) return 'Esta subreceta termina usándose a sí misma: se usa el último costo guardado.';
+            return 'Cantidad corregida: antes se multiplicaba por el tamaño del paquete. Revise y guarde para confirmar.';
+        }
+
         function renderRecipeTable() {
             const tableBody = selectors.calculator.recipeTableBody;
             tableBody.innerHTML = '';
@@ -1883,7 +1895,7 @@
                 const itemCost = lineCost(item);
                 const lineUnit = isCountLine(item) ? 'un.' : 'g';
                 const reviewBadge = item.needsReview
-                    ? ` <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900" title="Cantidad corregida: antes se multiplicaba por el tamaño del paquete. Revise y guarde para confirmar.">Revisar</span>`
+                    ? ` <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900" title="${esc(lineReviewReason(item))}">Revisar</span>`
                     : '';
                 const row = tableBody.insertRow();
 
@@ -1996,7 +2008,7 @@
                 const { totalCosto } = calculateRecipeMetrics(recipe);
                 const row = tableBody.insertRow();
                 row.innerHTML = `
-                    <td class="table-cell font-medium">${esc(recipe.name)}${recipe.needsReview ? ` <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900" title="Tiene cantidades por unidad corregidas. Ábrala con Editar, revise y guarde.">Revisar</span>` : ''}</td>
+                    <td class="table-cell font-medium">${esc(recipe.name)}${recipe.needsReview ? ` <span class="ml-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-900" title="Tiene ingredientes para revisar. Ábrala con Editar, revise y guarde.">Revisar</span>` : ''}</td>
                     <td class="table-cell">${recipe.isFinalDish ? 'Plato Final' : 'Producto Interno'}</td>
                     <td class="table-cell num">${money(totalCosto)}</td>
                     <td class="table-cell num">${qty(recipe.yield)} ${esc(recipe.yieldUnit)}</td>
@@ -2177,7 +2189,7 @@
             renderRecipeTable();
             switchView('calculator');
             if (currentRecipe.needsReview) {
-                showNotification("Se corrigieron cantidades por unidad (marcadas \"Revisar\"). Revise y guarde para confirmar.");
+                showNotification("Hay ingredientes marcados \"Revisar\". Pase el cursor sobre la etiqueta para ver por qué, revise y guarde.");
             }
         }
 

@@ -81,16 +81,66 @@
         return { ...recipe, ingredients, needsReview };
     }
 
-    /** Copy of a recipe with the R3 review flags removed, for saving once checked. */
+    /** Copy of a recipe with the R3 and R10 review flags removed, for saving once checked. */
     function clearReviewFlags(recipe) {
         const { needsReview, ...rest } = recipe;
         return {
             ...rest,
             ingredients: (recipe.ingredients || []).map(line => {
-                const { needsReview: lineFlag, ...cleanLine } = line;
+                const { needsReview: lineFlag, priceMissing, unitChanged, circular, ...cleanLine } = line;
                 return cleanLine;
             }),
         };
+    }
+
+    /**
+     * Rule R10: recipes cost at today's price. Returns copies of `recipes`
+     * whose lines carry the current cost per gram (or per unit) of their
+     * ingredient or sub-recipe. Lines that can't be priced keep their saved
+     * cost and are flagged: priceMissing (ingredient deleted), unitChanged
+     * (bought by the unit before, by weight now, or the reverse) or circular
+     * (a sub-recipe that ends up using itself).
+     */
+    function repriceRecipes(recipes, ingredients) {
+        const ingredientsById = new Map((ingredients || []).map(ing => [ing.id, ing]));
+        const recipesById = new Map((recipes || []).map(r => [r.id, r]));
+        const priced = new Map();
+        const inProgress = new Set();
+
+        function priceLine(line) {
+            const asRecipe = line.isRecipe !== false && recipesById.has(line.id);
+            if (asRecipe) {
+                if (inProgress.has(line.id)) {
+                    return { ...line, circular: true, needsReview: true };
+                }
+                const sub = priceRecipe(recipesById.get(line.id));
+                return { ...line, costPerGram: subRecipeCostPerGram(sub) };
+            }
+            const current = ingredientsById.get(line.id);
+            if (!current) {
+                return { ...line, priceMissing: true, needsReview: true };
+            }
+            if (isCountLine(current) !== isCountLine(line)) {
+                return { ...line, unitChanged: true, needsReview: true };
+            }
+            return { ...line, costPerGram: current.costPerGram };
+        }
+
+        function priceRecipe(recipe) {
+            if (priced.has(recipe.id)) return priced.get(recipe.id);
+            inProgress.add(recipe.id);
+            const lines = (recipe.ingredients || []).map(priceLine);
+            inProgress.delete(recipe.id);
+            const result = {
+                ...recipe,
+                ingredients: lines,
+                needsReview: !!recipe.needsReview || lines.some(l => l.needsReview),
+            };
+            priced.set(recipe.id, result);
+            return result;
+        }
+
+        return (recipes || []).map(priceRecipe);
     }
 
     /** Cost of one recipe line (grams x cost per gram). */
@@ -181,6 +231,7 @@
         recipeLineGrams,
         upgradeRecipe,
         clearReviewFlags,
+        repriceRecipes,
         lineCost,
         rawMaterialCost,
         recipeYieldGrams,

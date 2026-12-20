@@ -46,6 +46,13 @@ every rule a test names is written here.
   suggested price is the total cost divided by the target food-cost %. An empty
   or invalid target counts as 100%.
 
+- **R10. Recipes cost at today's price.** A recipe line always uses the
+  ingredient's current cost, not the cost it had when the line was added. A
+  sub-recipe line uses the sub-recipe's current cost, worked out the same way.
+  Flag, don't block: if the ingredient was deleted, or its purchase unit changed
+  between `un.` and weight/volume, the line keeps its saved cost and amount, and
+  the line and the recipe are marked "Revisar".
+
 ## Sales and reports
 
 - **R8. ITBIS.** Tax is the price times the ITBIS % (18% by default). The invoice

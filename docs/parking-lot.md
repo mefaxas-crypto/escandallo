@@ -6,8 +6,6 @@ it from this list. Add new ideas at the bottom of the right section.
 
 ## Next slices (from the XP plan)
 
-- **Recipes always cost at today's price.** A recipe line copies the ingredient's
-  cost when it is added, so later price changes never reach saved recipes.
 - **Save cost % and imprevistos with each dish.** The recipe and dish lists use
   whatever is typed in the calculator boxes at that moment.
 - **Purchase log and two cost tracks.** Record each delivery; latest delivery
