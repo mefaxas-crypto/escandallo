@@ -46,6 +46,11 @@ every rule a test names is written here.
   (Imprevistos, %) is added to the raw material cost to give the total cost. The
   suggested price is the total cost divided by the target food-cost %. An empty
   or invalid target counts as 100%.
+- **R12. Each recipe keeps its own targets.** Imprevistos % and the target
+  food-cost % are saved with each recipe or dish. Lists, badges and suggested
+  prices use the recipe's own values, never what happens to be typed in the
+  calculator. A recipe saved without them uses the defaults: 5% imprevistos and
+  a 30% target. A target of 0, empty or invalid also uses the default.
 
 - **R10. Recipes cost at today's price.** A recipe line always uses the
   ingredient's current cost, not the cost it had when the line was added. A

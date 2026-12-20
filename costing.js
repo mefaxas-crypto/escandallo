@@ -187,6 +187,24 @@
         return item.purchaseCost / (item.purchaseQuantity || 1);
     }
 
+    // R12: targets a recipe uses when it has none saved.
+    const DEFAULT_SETTINGS = Object.freeze({ imprevistosPercent: 5, costPercent: 30 });
+
+    /**
+     * R12: the imprevistos % and target food-cost % saved with a recipe,
+     * falling back to DEFAULT_SETTINGS for missing, empty, negative or invalid
+     * values. 0% imprevistos is allowed; a 0% target is not.
+     */
+    function recipeSettings(recipe) {
+        const r = recipe || {};
+        const imp = parseFloat(r.imprevistosPercent);
+        const cost = parseFloat(r.costPercent);
+        return {
+            imprevistosPercent: imp >= 0 ? imp : DEFAULT_SETTINGS.imprevistosPercent,
+            costPercent: cost > 0 ? cost : DEFAULT_SETTINGS.costPercent,
+        };
+    }
+
     /**
      * Recipe cost summary.
      * settings.imprevistosPercent: contingency % added to raw cost (default 0).
@@ -239,6 +257,8 @@
         recipeYieldGrams,
         subRecipeCostPerGram,
         costPerStockUnit,
+        DEFAULT_SETTINGS,
+        recipeSettings,
         calculateRecipeMetrics,
         calculateItbis,
         calculateCogs,
