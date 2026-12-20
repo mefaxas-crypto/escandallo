@@ -1,0 +1,263 @@
+{
+ "_about": "Read-only export from MioBrain (costing engine data + SAP Price List 22.11.26), 2026-12-20. Quantities in grams, net. Prices DOP per SAP base unit; cost per g = price / g_per_unit.",
+ "dishes": [
+  {
+   "dish": "Watercress Salad",
+   "outlet": "TG",
+   "portion": "1 side",
+   "source": "TG - Watercress Salad v1, rebuilt as the Grilled Beef Tenderloin salad (Mikey 23/11/26: 'same as tenderloin')",
+   "lines": [
+    {
+     "ingredient": "Arugula",
+     "g": 20,
+     "note": "",
+     "costed": true
+    },
+    {
+     "ingredient": "Radicchio",
+     "g": 20,
+     "note": "torn",
+     "costed": true
+    },
+    {
+     "subrecipe": "Slow-Roasted Bugalú",
+     "g": 60,
+     "note": ""
+    },
+    {
+     "subrecipe": "Sherry Vinaigrette",
+     "g": 10,
+     "note": ""
+    }
+   ]
+  }
+ ],
+ "subrecipes": [
+  {
+   "name": "Slow-Roasted Bugalú",
+   "yield_g": 550,
+   "yield_note": "about 550 g roasted tomatoes (about 45% shrink), plus about 80 g roasting oil that goes to the Tomato Water & Lemon Dressing; the oil's cost stays on the tomatoes",
+   "status": "Final (Mikey 23/11/26)",
+   "lines": [
+    {
+     "ingredient": "Bugalú tomato",
+     "g": 1000,
+     "note": "halved",
+     "costed": true
+    },
+    {
+     "ingredient": "Fine salt",
+     "g": 8,
+     "note": "",
+     "costed": true
+    },
+    {
+     "ingredient": "Sugar",
+     "g": 5,
+     "note": "card says raw sugar; refined used (Mikey 23/11/26)",
+     "costed": true
+    },
+    {
+     "ingredient": "Garlic",
+     "g": 15,
+     "note": "thinly sliced",
+     "costed": true
+    },
+    {
+     "ingredient": "Dominican oregano, fresh",
+     "g": 4,
+     "note": "leaves",
+     "costed": true
+    },
+    {
+     "ingredient": "Olive oil",
+     "g": 80,
+     "note": "",
+     "costed": true
+    }
+   ]
+  },
+  {
+   "name": "Sherry Vinaigrette",
+   "yield_g": 509,
+   "yield_note": "509 g (the inputs; the card's 'about 550 g' is more than goes in)",
+   "status": "Final (Mikey 23/11/26)",
+   "lines": [
+    {
+     "ingredient": "Red onion",
+     "g": 40,
+     "note": "brunoise 2 mm",
+     "costed": true
+    },
+    {
+     "ingredient": "Sherry vinegar",
+     "g": 120,
+     "note": "",
+     "costed": true
+    },
+    {
+     "ingredient": "Fine salt",
+     "g": 8,
+     "note": "",
+     "costed": true
+    },
+    {
+     "ingredient": "Honey",
+     "g": 40,
+     "note": "",
+     "costed": true
+    },
+    {
+     "ingredient": "Olive oil",
+     "g": 240,
+     "note": "",
+     "costed": true
+    },
+    {
+     "ingredient": "Soybean oil",
+     "g": 60,
+     "note": "",
+     "costed": true
+    },
+    {
+     "ingredient": "Black pepper, whole",
+     "g": 1,
+     "note": "fine ground",
+     "costed": true
+    }
+   ]
+  }
+ ],
+ "ingredients": [
+  {
+   "name": "Arugula",
+   "sap_code": "1000103",
+   "sap_description": "ARUGULA BABY 1.5LB",
+   "sap_base_unit": "Unidad (UN)",
+   "price_dop": 1122.0,
+   "g_per_unit": 680.39,
+   "pack_basis": "ARUGULA BABY 1.5LB, priced per UN: one 1.5 lb pack",
+   "confirmed": "Mikey 23/11/26"
+  },
+  {
+   "name": "Radicchio",
+   "sap_code": "1001453",
+   "sap_description": "LECHUGA RADICCIO",
+   "sap_base_unit": "Libra (pound) (LB)",
+   "price_dop": 450.0,
+   "g_per_unit": 453.592,
+   "pack_basis": "LECHUGA RADICCIO, LB",
+   "confirmed": "Mikey 23/11/26"
+  },
+  {
+   "name": "Bugalú tomato",
+   "sap_code": "1001295",
+   "sap_description": "TOMATE BUGALU",
+   "sap_base_unit": "Libra (pound) (LB)",
+   "price_dop": 42.0,
+   "g_per_unit": 453.592,
+   "pack_basis": "TOMATE BUGALU, LB",
+   "confirmed": "Mikey 23/11/26"
+  },
+  {
+   "name": "Fine salt",
+   "sap_code": "1001121",
+   "sap_description": "SAL MOLIDA LA FAMOSA 4X10LB",
+   "sap_base_unit": "Unidad (UN)",
+   "price_dop": 149.43,
+   "g_per_unit": 4535.92,
+   "pack_basis": "SAL MOLIDA LA FAMOSA 4X10LB: DOP 149.43 buys 10 lb (Mikey 22/11/26)",
+   "confirmed": "Mikey 22/11/26"
+  },
+  {
+   "name": "Sugar",
+   "sap_code": "1000123",
+   "sap_description": "AZUCAR REFINADA SACO 125 LB",
+   "sap_base_unit": "Unidad (UN)",
+   "price_dop": 3104.18,
+   "g_per_unit": 56699,
+   "pack_basis": "125 LB sack",
+   "confirmed": "Mikey 22/11/26"
+  },
+  {
+   "name": "Garlic",
+   "sap_code": "1001439",
+   "sap_description": "AJO",
+   "sap_base_unit": "Libra (pound) (LB)",
+   "price_dop": 230.0,
+   "g_per_unit": 453.592,
+   "pack_basis": "LB",
+   "confirmed": "Mikey 22/11/26"
+  },
+  {
+   "name": "Dominican oregano, fresh",
+   "sap_code": "1000753",
+   "sap_description": "OREGANO FRESCO",
+   "sap_base_unit": "Libra (pound) (LB)",
+   "price_dop": 120.0,
+   "g_per_unit": 453.592,
+   "pack_basis": "OREGANO FRESCO, LB",
+   "confirmed": "Mikey 22/11/26"
+  },
+  {
+   "name": "Olive oil",
+   "sap_code": "1000014",
+   "sap_description": "ACEITE OLIVA EXT VIRGEN YBARRA 3X5L",
+   "sap_base_unit": "Unidad (UN)",
+   "price_dop": 2569.31,
+   "g_per_unit": 13800,
+   "pack_basis": "ACEITE OLIVA EXT VIRGEN YBARRA 3X5L: DOP 2,569.31 for 15 L (Mikey 22/11/26), 0.92 g/ml; cooking and finishing",
+   "confirmed": "Mikey 22/11/26"
+  },
+  {
+   "name": "Red onion",
+   "sap_code": "1001440",
+   "sap_description": "CEBOLLA ROJA",
+   "sap_base_unit": "Libra (pound) (LB)",
+   "price_dop": 65.0,
+   "g_per_unit": 453.592,
+   "pack_basis": "LB",
+   "confirmed": "Mikey 22/11/26"
+  },
+  {
+   "name": "Sherry vinegar",
+   "sap_code": "1001362",
+   "sap_description": "VINAGRE DE JEREZ 25.4OZ",
+   "sap_base_unit": "Unidad (UN)",
+   "price_dop": 506.24,
+   "g_per_unit": 751.2,
+   "pack_basis": "VINAGRE DE JEREZ 25.4OZ, priced per UN: one 751 ml bottle, 1 g/ml assumed",
+   "confirmed": "Mikey 23/11/26"
+  },
+  {
+   "name": "Honey",
+   "sap_code": "1000713",
+   "sap_description": "MIEL DE ABEJAS",
+   "sap_base_unit": "Galón (EE.UU.) (GLN)",
+   "price_dop": 613.23,
+   "g_per_unit": 5300,
+   "pack_basis": "MIEL DE ABEJAS, GLN: 3,785 ml at about 1.4 g/ml",
+   "confirmed": "Mikey 22/11/26"
+  },
+  {
+   "name": "Soybean oil",
+   "sap_code": "1000011",
+   "sap_description": "ACEITE DIAMANTE PLASTICO FL 2X250OZ",
+   "sap_base_unit": "Unidad (UN)",
+   "price_dop": 1700.04,
+   "g_per_unit": 14787,
+   "pack_basis": "Aceite Diamante 2X250 OZ FL: DOP 1,700.04 buys 500 fl oz (Mikey 22/11/26), 1 g/ml assumed",
+   "confirmed": "Mikey 22/11/26"
+  },
+  {
+   "name": "Black pepper, whole",
+   "sap_code": "1000935",
+   "sap_description": "PIMIENTA NEGRA ENTERA 1.5LB",
+   "sap_base_unit": "Unidad (UN)",
+   "price_dop": 660.22,
+   "g_per_unit": 680.39,
+   "pack_basis": "PIMIENTA NEGRA ENTERA 1.5LB; ground in house for the marinade",
+   "confirmed": "Mikey 22/11/26"
+  }
+ ]
+}

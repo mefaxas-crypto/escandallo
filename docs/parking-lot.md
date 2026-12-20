@@ -15,7 +15,21 @@ it from this list. Add new ideas at the bottom of the right section.
 - **Variance analysis with tests.** Move it out of `index.html`, include
   purchases, and link inventory counts by id instead of by total value.
 
+## Data feeds (Mikey, 2026-12-20)
+
+- **Weekly ingredient costs from SAP.** Once a week, pull the updated price list
+  from SAP and update every ingredient's cost. With R10, every recipe and dish
+  then reprices on its own. `importer.js` (R11) already maps SAP code, price
+  and grams per SAP unit, so this builds on it.
+- **Weekly dishes sold from Oracle Simphony.** Once a week, pull how many of
+  each dish were sold, to feed the sales-weighted food cost (margin engine) and
+  the variance analysis.
+
 ## Later
+
+- Mark dishes as side or main. TG Watercress Salad is a side; the app has no
+  way to tell them apart yet (Mikey, 2026-12-20).
+- Menu prices in USD as well as RD$, with an exchange rate set once.
 
 - Densities for liquids (oil, honey) instead of 1 ml = 1 g.
 - Waste and trim yield per ingredient (merma).
